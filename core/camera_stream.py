@@ -27,6 +27,10 @@ class CameraStream:
         self._running = threading.Event()
 
         self._stream = None
+        self._stats_lock = threading.Lock()
+        self._received_frames = 0
+        self._dropped_frames = 0
+        self._peak_queue_size = 0
 
     def start(self) -> None:
         if self._running.is_set():
@@ -71,6 +75,18 @@ class CameraStream:
     @property
     def is_running(self) -> bool:
         return self._running.is_set()
+
+    def get_stats(self) -> dict[str, int]:
+        """Return receive totals and the queue peak since the previous snapshot."""
+        with self._stats_lock:
+            stats = {
+                "received": self._received_frames,
+                "dropped": self._dropped_frames,
+                "queued": self._queue.qsize(),
+                "queue_peak": self._peak_queue_size,
+            }
+            self._peak_queue_size = stats["queued"]
+            return stats
 
     def _poll(self) -> None:
         try:
@@ -125,12 +141,21 @@ class CameraStream:
                 buf = buf[next_b: ]
 
                 if jpeg_bytes:
+                    dropped = False
                     try:
                         self._queue.put_nowait(jpeg_bytes)
                     
                     except Full:
-                        self._queue.get_nowait()
+                        try:
+                            self._queue.get_nowait()
+                            dropped = True
+                        except Empty:
+                            pass
                         self._queue.put_nowait(jpeg_bytes)
+                    with self._stats_lock:
+                        self._received_frames += 1
+                        self._dropped_frames += int(dropped)
+                        self._peak_queue_size = max(self._peak_queue_size, self._queue.qsize())
 
         # leave while loop, close stream and clear running flag      
         self._stream.close()

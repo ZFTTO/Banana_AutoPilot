@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import argparse
+from time import perf_counter
+
 import numpy as np
 import pygame
 
@@ -12,6 +15,7 @@ from core.camera_stream import CameraStream, jpeg_to_cv_mat
 from core.websocket_client import WebsocketClient 
 from core.dataset_writer import DatasetWriter
 from core.display import Display
+from core.diagnostics import RecordingDiagnostics
 
 import logging
 
@@ -33,7 +37,7 @@ banner = r"""
     \__\/\__\/ \_____\/   \__\/    \_____\/ \_\/   \________\/ \_____\/ \_____\/   \__\/
 """
 
-def main():
+def main(diagnostics_enabled: bool = False):
     print(banner)
 
     pygame.init()
@@ -58,8 +62,10 @@ def main():
         camera.start()
         vehicle.start()
         logger.info("start ctrl, camera, vehicle")
+        diagnostics = RecordingDiagnostics(enabled=diagnostics_enabled)
 
         while True:
+            loop_started = perf_counter()
             state = ctrl.read()
             command = state.command
 
@@ -82,8 +88,12 @@ def main():
                 steering=command.steering,
             )
 
+            control_finished = perf_counter()
             jpeg_bytes = camera.get_frame(timeout=0.2)
+            receive_finished = perf_counter()
             frame = jpeg_to_cv_mat(jpeg_bytes) if jpeg_bytes else None
+            decode_finished = perf_counter()
+            has_frame = frame is not None
 
             # Record only successfully decoded frames.
             if recording and frame is not None:
@@ -92,6 +102,7 @@ def main():
                     throttle=command.throttle,
                     steering=command.steering,
                 )
+            write_finished = perf_counter()
 
             # Use a blank frame for display when no valid image is available.
             if frame is None:
@@ -100,6 +111,17 @@ def main():
             frame = display.draw(frame, session = dataset_writer.current_session_name, fps = 30.0,
                                  recording = recording, throttle = command.throttle, steering = command.steering,)
             display.show(frame)
+            display_finished = perf_counter()
+            diagnostics.update(
+                camera, has_bytes=bool(jpeg_bytes), has_frame=has_frame,
+                timings={
+                    "input/control": control_finished - loop_started,
+                    "wait": receive_finished - control_finished,
+                    "decode": decode_finished - receive_finished,
+                    "write": write_finished - decode_finished,
+                    "display": display_finished - write_finished,
+                },
+            )
 
     finally:
         dataset_writer.stop()
@@ -112,4 +134,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Drive manually and record camera frames.")
+    parser.add_argument("--diagnostics", action="store_true", help="Log frame rates and stage timings every 2 seconds")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO if args.diagnostics else logging.WARNING)
+    main(diagnostics_enabled=args.diagnostics)

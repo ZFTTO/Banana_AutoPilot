@@ -1,7 +1,7 @@
 [project]
 name = "banana-autopilot"
 version = "0.1.0"
-description = "Add your description here"
+description = "Educational ESP32 driving, data recording, replay, and behavior cloning"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

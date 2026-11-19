@@ -1,10 +1,20 @@
-from .esp32 import ESP32Config
-from .controller import ControllerConfig
-from .recorder import RecorderConfig
+from .settings import (
+    AppConfig,
+    ControllerConfig,
+    DisplayConfig,
+    Esp32Config,
+    KeyboardConfig,
+    RecordingConfig,
+    SwitchConfig,
+)
 
 
 __all__ = [
-    "ESP32Config",
+    "AppConfig",
     "ControllerConfig",
-    "RecorderConfig",
+    "DisplayConfig",
+    "Esp32Config",
+    "KeyboardConfig",
+    "RecordingConfig",
+    "SwitchConfig",
 ]

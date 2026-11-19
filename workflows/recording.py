@@ -1,141 +1,183 @@
+"""Drive the vehicle manually and record camera samples."""
+
 from __future__ import annotations
 
-import argparse
-from time import perf_counter
+import logging
+from time import monotonic
+from typing import Callable
 
 import numpy as np
 import pygame
 
-from configs.recorder import RecorderConfig
-from configs.controller import ControllerConfig
-from configs.esp32 import ESP32Config
-
-from core.controller import create_controller
-from core.camera_stream import CameraStream, jpeg_to_cv_mat
-from core.websocket_client import WebsocketClient 
-from core.dataset_writer import DatasetWriter
-from core.display import Display
-from core.diagnostics import RecordingDiagnostics
-
-import logging
+from configs import AppConfig
+from core.camera import CameraFrame, CameraStream, jpeg_to_cv_mat
+from core.controller import Controller, create_controller
+from core.dataset import DatasetWriter
+from core.display import Display, DisplayState
+from core.vehicle import VehicleClient
 
 logger = logging.getLogger(__name__)
 
-banner = r"""
-  _______   ________   ___   __    ________   ___   __    ________
-/_______/\ /_______/\ /__/\ /__/\ /_______/\ /__/\ /__/\ /_______/\
-\::: _  \ \\::: _  \ \\::`_\\  \ \\::: _  \ \\::`_\\  \ \\::: _  \ \
- \::\_\  \/_\::\_\  \ \\:. `-\  \ \\::\_\  \ \\:. `-\  \ \\::\_\  \ \
-  \::  _  \ \\:: __  \ \\:. _    \ \\:: __  \ \\:. _    \ \\:: __  \ \
-   \::\_\  \ \\:.\ \  \ \\. \`-\  \ \\:.\ \  \ \\. \`-\  \ \\:.\ \  \ \
- ___\_______\/ \__\/\__\/_\__\/ `__\/_\__\/\__\/ \__\/_`__\/_\__\/\__\/____   _________
-/_______/\ /_/\/_/\ /________/\/_____/\ /_____/\ /_______/\/_/\     /_____/\ /________/\
-\::: _  \ \\:\ \:\ \\__.::.__\/\:::_ \ \\:::_ \ \\__.::._\/\:\ \    \:::_ \ \\__.::.__\/
- \::\_\  \ \\:\ \:\ \  \::\ \   \:\ \ \ \\:\_\ \ \  \::\ \  \:\ \    \:\ \ \ \  \::\ \
-  \:: __  \ \\:\ \:\ \  \::\ \   \:\ \ \ \\: ___\/  _\::\ \__\:\ \____\:\ \ \ \  \::\ \
-   \:.\ \  \ \\:\_\:\ \  \::\ \   \:\_\ \ \\ \ \   /__\::\__/\\:\/___/\\:\_\ \ \  \::\ \
-    \__\/\__\/ \_____\/   \__\/    \_____\/ \_\/   \________\/ \_____\/ \_____\/   \__\/
-"""
 
-def main(diagnostics_enabled: bool = False):
-    print(banner)
+def camera_status(
+    camera: CameraStream,
+    last_frame_received_at: float | None,
+    stale_after: float,
+) -> str:
+    """Describe whether the displayed camera image is current."""
+    if not camera.is_connected:
+        return "OFFLINE"
+    if last_frame_received_at is None:
+        return "WAITING"
+    if monotonic() - last_frame_received_at > stale_after:
+        return "STALE"
+    return "LIVE"
 
-    pygame.init()
 
-    ctrl_config = ControllerConfig(control_mode = "keyboard")
-    ctrl = create_controller(ctrl_config)
+def frame_matches_command(
+    frame: CameraFrame,
+    command_sampled_at: float,
+    maximum_age: float,
+) -> bool:
+    """Return whether a camera frame is recent enough for this command."""
+    age = monotonic() - frame.received_at
+    arrived_after_command = frame.received_at >= command_sampled_at
+    is_recent = 0.0 <= age <= maximum_age
+    return arrived_after_command and is_recent
 
-    esp32_config = ESP32Config()
-    camera = CameraStream(stream_url = esp32_config.stream_url, queue_maxsize = 8)
-    vehicle = WebsocketClient(ws_url = esp32_config.ws_url, send_interval = 0.025)
 
-    recd_config = RecorderConfig()
-    dataset_writer = DatasetWriter(root = recd_config.dataset_root)
-
-    display = Display()
-
-    recording = False
-
+def run_cleanup(name: str, action: Callable[[], object]) -> None:
+    """Run one cleanup action without preventing the remaining actions."""
     try:
-        display.start()
-        ctrl.start()
-        camera.start()
-        vehicle.start()
-        logger.info("start ctrl, camera, vehicle")
-        diagnostics = RecordingDiagnostics(enabled=diagnostics_enabled)
+        action()
+    except Exception:
+        logger.exception("Failed to stop %s", name)
 
-        while True:
-            loop_started = perf_counter()
-            state = ctrl.read()
-            command = state.command
 
-            if state.action == "toggle_exit":
-                break
+class RecordingWorkflow:
+    """Coordinate controller input, vehicle commands, camera, and dataset output."""
 
-            if state.action == "toggle_record":
-                if recording:
-                    dataset_writer.stop()
-                    recording = False
-                    logger.info("stop recording")
-                else:
-                    dataset_writer.start()
-                    recording = True
-                    logger.info("start recording")
+    def __init__(self, config: AppConfig | None = None) -> None:
+        self.config = config or AppConfig()
+        recording = self.config.recording
 
-            # Send the driving command before waiting for a camera frame.
-            vehicle.send_control(
-                throttle=command.throttle,
-                steering=command.steering,
-            )
+        self.controller: Controller = create_controller(self.config.controller)
+        self.camera = CameraStream(
+            stream_url=self.config.esp32.camera_url,
+            queue_maxsize=recording.camera_queue_size,
+            reconnect_interval=recording.camera_reconnect_interval,
+        )
+        self.vehicle = VehicleClient(
+            ws_url=self.config.esp32.websocket_url,
+            send_interval=recording.websocket_send_interval,
+        )
+        self.dataset = DatasetWriter(recording.dataset_directory)
+        self.display = Display(recording.window_name, self.config.display)
 
-            control_finished = perf_counter()
-            jpeg_bytes = camera.get_frame(timeout=0.2)
-            receive_finished = perf_counter()
-            frame = jpeg_to_cv_mat(jpeg_bytes) if jpeg_bytes else None
-            decode_finished = perf_counter()
-            has_frame = frame is not None
+        self.last_frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        self.last_frame_received_at: float | None = None
 
-            # Record only successfully decoded frames.
-            if recording and frame is not None:
-                dataset_writer.write(
-                    jpeg_bytes=jpeg_bytes,
-                    throttle=command.throttle,
-                    steering=command.steering,
+    def run(self) -> None:
+        """Start all components and process input until the user exits."""
+        pygame.init()
+        try:
+            self.display.start()
+            self.controller.start()
+            self.camera.start()
+            self.vehicle.start()
+            logger.info("Recording workflow started")
+
+            while self.process_once():
+                pass
+        finally:
+            self.stop()
+
+    def process_once(self) -> bool:
+        """Process one controller command and one possible camera frame."""
+        state = self.controller.read()
+        command_sampled_at = monotonic()
+
+        if state.action == "exit":
+            return False
+        if state.action == "toggle_recording":
+            self.toggle_recording()
+
+        self.vehicle.send_command(state.command)
+
+        camera_frame = self.camera.get_latest_frame(timeout=0.2)
+        decoded_frame = (
+            jpeg_to_cv_mat(camera_frame.jpeg_bytes)
+            if camera_frame is not None
+            else None
+        )
+
+        if decoded_frame is not None and camera_frame is not None:
+            self.last_frame = decoded_frame
+            self.last_frame_received_at = camera_frame.received_at
+
+            if self.dataset.is_active and frame_matches_command(
+                camera_frame,
+                command_sampled_at,
+                self.config.recording.maximum_frame_age,
+            ):
+                self.dataset.write(
+                    jpeg_bytes=camera_frame.jpeg_bytes,
+                    throttle=state.command.throttle,
+                    steering=state.command.steering,
+                    timestamp=camera_frame.received_at,
                 )
-            write_finished = perf_counter()
 
-            # Use a blank frame for display when no valid image is available.
-            if frame is None:
-                frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        display_state = DisplayState(
+            mode="COLLECT",
+            status="RECORDING" if self.dataset.is_active else "IDLE",
+            command=state.command,
+            camera_status=camera_status(
+                self.camera,
+                self.last_frame_received_at,
+                self.config.recording.camera_stale_after,
+            ),
+            session=self.dataset.current_session_name,
+            metrics=(f"{self.dataset.frame_count} frames",),
+            hint="R start/stop recording · Q quit",
+        )
+        self.display.show(self.last_frame, display_state)
+        return True
 
-            frame = display.draw(frame, session = dataset_writer.current_session_name, fps = 30.0,
-                                 recording = recording, throttle = command.throttle, steering = command.steering,)
-            display.show(frame)
-            display_finished = perf_counter()
-            diagnostics.update(
-                camera, has_bytes=bool(jpeg_bytes), has_frame=has_frame,
-                timings={
-                    "input/control": control_finished - loop_started,
-                    "wait": receive_finished - control_finished,
-                    "decode": decode_finished - receive_finished,
-                    "write": write_finished - decode_finished,
-                    "display": display_finished - write_finished,
-                },
+    def toggle_recording(self) -> None:
+        if self.dataset.is_active:
+            self.dataset.stop()
+            logger.info("Recording stopped")
+        else:
+            self.dataset.start()
+            logger.info("Recording started")
+
+    def stop(self) -> None:
+        """Stop the car first, then close every component independently."""
+        try:
+            sent = self.vehicle.send_stop_and_wait(
+                timeout=self.config.recording.stop_command_timeout
             )
+            if not sent:
+                logger.warning("Could not confirm that the stop command was sent")
+        except Exception:
+            logger.exception("Failed to send the stop command")
 
-    finally:
-        dataset_writer.stop()
-        ctrl.stop()
-        camera.stop()
-        vehicle.stop()
-        pygame.quit()
-        
-        logger.info("stop ctrl, camera, vehicle")
+        for name, action in (
+            ("dataset writer", self.dataset.stop),
+            ("controller", self.controller.stop),
+            ("camera", self.camera.stop),
+            ("vehicle connection", self.vehicle.stop),
+            ("pygame", pygame.quit),
+        ):
+            run_cleanup(name, action)
+
+        logger.info("Recording workflow stopped")
+
+
+def main() -> None:
+    RecordingWorkflow().run()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Drive manually and record camera frames.")
-    parser.add_argument("--diagnostics", action="store_true", help="Log frame rates and stage timings every 2 seconds")
-    args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO if args.diagnostics else logging.WARNING)
-    main(diagnostics_enabled=args.diagnostics)
+    logging.basicConfig(level=logging.WARNING)
+    main()

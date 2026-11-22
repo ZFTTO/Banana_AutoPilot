@@ -14,7 +14,7 @@ from core.command import DriveCommand
 
 logger = logging.getLogger(__name__)
 
-ControllerAction = Literal["toggle_recording", "exit"]
+ControllerAction = Literal["toggle_recording", "toggle_drive_mode", "exit"]
 
 
 @dataclass
@@ -51,6 +51,7 @@ class KeyboardController(Controller):
         self._kcode_left: int = 0
         self._kcode_right: int = 0
         self._kcode_record: int = 0
+        self._kcode_drive_mode: int = 0
         self._kcode_exit: int = 0
 
     def start(self) -> None:
@@ -69,6 +70,9 @@ class KeyboardController(Controller):
             self._kcode_left = pygame.key.key_code(self._config.keyboard.steer_left)
             self._kcode_right = pygame.key.key_code(self._config.keyboard.steer_right)
             self._kcode_record = pygame.key.key_code(self._config.keyboard.toggle_recording)
+            self._kcode_drive_mode = pygame.key.key_code(
+                self._config.keyboard.toggle_drive_mode
+            )
             self._kcode_exit = pygame.key.key_code(self._config.keyboard.exit)
         except ValueError as exc:
             raise ValueError(f"Invalid keyboard configuration: {exc}") from exc
@@ -84,6 +88,9 @@ class KeyboardController(Controller):
     def read(self) -> ControllerState:
         if not self._initialized:
             return ControllerState()
+
+        if pygame.event.get(pygame.QUIT):
+            return ControllerState(action="exit")
 
         pygame.event.pump()
         curr_keycodes = pygame.key.get_pressed()
@@ -108,6 +115,11 @@ class KeyboardController(Controller):
         ):
             state.action = "toggle_recording"
         elif (
+            curr_keycodes[self._kcode_drive_mode]
+            and not self._prev_keycodes[self._kcode_drive_mode]
+        ):
+            state.action = "toggle_drive_mode"
+        elif (
             curr_keycodes[self._kcode_exit]
             and not self._prev_keycodes[self._kcode_exit]
         ):
@@ -124,6 +136,7 @@ class SwitchController(Controller):
 
         self._joystick: pygame.joystick.Joystick | None = None
         self._prev_btn_rec: bool = False
+        self._prev_btn_drive_mode: bool = False
         self._prev_btn_ext: bool = False
 
     def start(self) -> None:
@@ -155,6 +168,9 @@ class SwitchController(Controller):
         if not self._initialized or self._joystick is None:
             return ControllerState()
 
+        if pygame.event.get(pygame.QUIT):
+            return ControllerState(action="exit")
+
         pygame.event.pump()
         state = ControllerState()
 
@@ -176,14 +192,23 @@ class SwitchController(Controller):
             curr_btn_rec = self._joystick.get_button(
                 self._config.switch.toggle_recording_button
             )
+            drive_mode_button = self._config.switch.toggle_drive_mode_button
+            curr_btn_drive_mode = (
+                self._joystick.get_button(drive_mode_button)
+                if drive_mode_button < self._joystick.get_numbuttons()
+                else False
+            )
             curr_btn_ext = self._joystick.get_button(self._config.switch.exit_button)
 
             if curr_btn_rec and not self._prev_btn_rec:
                 state.action = "toggle_recording"
+            if curr_btn_drive_mode and not self._prev_btn_drive_mode:
+                state.action = "toggle_drive_mode"
             if curr_btn_ext and not self._prev_btn_ext:
                 state.action = "exit"
 
             self._prev_btn_rec = curr_btn_rec
+            self._prev_btn_drive_mode = curr_btn_drive_mode
             self._prev_btn_ext = curr_btn_ext
 
         except Exception as exc:

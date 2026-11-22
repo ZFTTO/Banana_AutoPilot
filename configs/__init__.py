@@ -3,8 +3,10 @@ from .settings import (
     ControllerConfig,
     DisplayConfig,
     Esp32Config,
+    InferenceConfig,
     KeyboardConfig,
     RecordingConfig,
+    RuntimeConfig,
     SwitchConfig,
 )
 
@@ -14,7 +16,9 @@ __all__ = [
     "ControllerConfig",
     "DisplayConfig",
     "Esp32Config",
+    "InferenceConfig",
     "KeyboardConfig",
     "RecordingConfig",
+    "RuntimeConfig",
     "SwitchConfig",
 ]

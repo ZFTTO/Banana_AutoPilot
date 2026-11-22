@@ -1,84 +1,108 @@
 # 🍌 Banana AutoPilot
 
-Banana AutoPilot is an educational ESP32-S3 driving project. It records camera images and manual driving commands on a local computer, replays datasets locally, and uses Google Colab notebooks to teach behavior cloning.
+Banana AutoPilot is an educational ESP32-S3 driving project. It provides one
+readable workflow for manual driving, dataset collection, replay, behavior
+cloning, model evaluation, and Manual/Auto driving.
 
-**Non-commercial use only.** Commercial use requires prior written permission. See [LICENSE](LICENSE).
+The hardware-facing programs run on a local computer. Behavior cloning can be
+learned step by step in the tutorial notebook or run from the command line on a
+local computer. The same notebook also supports Google Colab.
 
-## Workflow
+> **Non-commercial use only.** Commercial use requires prior written
+> permission. See [LICENSE](LICENSE).
+
+## End-to-end workflow
 
 ```text
 ESP32 vehicle
-    │ camera images + vehicle control
-    ▼
-VS Code on the local computer
-    Record → Replay and inspect → Export a dataset
-                                      │
-                                      ▼
-                              Google Colab notebook
-                              Learn and train a model
+    │
+    ├── MJPEG camera stream
+    └── WebSocket vehicle control
+              │
+              ▼
+       Collect driving data
+              │
+              ▼
+       Replay and inspect
+              │
+              ▼
+   Train locally or in Colab
+              │
+              ▼
+ model.pt + metadata.json + metrics.json
+              │
+              ▼
+      Manual / Auto driving
 ```
 
-Google Colab is treated as the teaching environment. Hardware communication, data recording, replay, and future model inference belong in this repository.
+## What is implemented
 
-## Current status
-
-| Part | Status |
+| Component | Status |
 | --- | --- |
-| Camera streaming | Implemented with automatic reconnection |
+| ESP32 camera stream | Implemented with reconnection |
 | Keyboard / Switch controller | Implemented |
-| Vehicle commands | Implemented with a stop command during shutdown |
+| WebSocket vehicle commands | Implemented |
 | Dataset recording | Implemented |
 | Dataset replay | Implemented; no vehicle connection required |
-| Colab tutorial | Draft notebook |
-| Behavior-cloning model and training | Not implemented yet |
-| Autonomous driving | Not implemented yet |
+| Shared Collect / Replay / Drive GUI | Implemented |
+| Behavior-cloning tutorial | Implemented for local Jupyter and Colab |
+| Local training and evaluation | Implemented |
+| Portable model artifact | Implemented |
+| Manual / Auto driving | Implemented |
+
+The ESP32 firmware is a separate project and is not included in this
+repository.
 
 ## Project structure
 
 ```text
 Banana_AutoPilot/
 ├── configs/
-│   └── settings.py                 # All editable application settings
+│   └── settings.py                 # User-editable settings
 ├── core/
 │   ├── camera.py                   # Receive and decode camera frames
-│   ├── command.py                  # Throttle and steering command
-│   ├── controller.py               # Read keyboard or Switch input
-│   ├── dataset.py                  # Write and load recording sessions
-│   ├── display.py                  # Draw the live recording window
-│   └── vehicle.py                  # Send commands over WebSocket
+│   ├── command.py                  # Shared throttle/steering command
+│   ├── controller.py               # Keyboard or Switch input
+│   ├── dataset.py                  # Write and load recorded sessions
+│   ├── display.py                  # Shared Integrated HUD
+│   └── vehicle.py                  # WebSocket vehicle client
+├── bc/
+│   ├── data.py                     # Sessions, split, and preprocessing
+│   ├── model.py                    # Behavior-cloning CNN
+│   ├── training.py                 # Production training workflow
+│   ├── evaluation.py               # Independent-test metrics and plots
+│   ├── artifact.py                 # Save and load model artifacts
+│   └── predictor.py                # Camera frame → DriveCommand
 ├── workflows/
-│   ├── recording.py                # Coordinate one recording session
-│   └── replay.py                   # Play a recorded session
+│   ├── recording.py                # Manual driving and data collection
+│   ├── replay.py                   # Local dataset playback
+│   └── autonomous_driving.py       # Manual / Auto driving
 ├── notebooks/
 │   ├── behavior_cloning_tutorial.ipynb
 │   └── colab_environment_test.ipynb
-├── experiments/
-│   └── display_demo.py             # Manual display experiment
-├── bc/                                 # Future shared model code
-├── datasets/                           # Recorded sessions
-├── tests/                              # Tests grouped by component
+├── datasets/                       # Recorded sessions
+├── models/                         # Generated model artifacts
+├── tests/
 ├── pyproject.toml
 └── LICENSE
 ```
 
-The dependency direction is simple:
+The responsibilities are intentionally narrow:
 
-```text
-configs → core → workflows
-                  ↘ tests
-```
+- `configs/` contains values a user may change.
+- `core/` contains reusable hardware, data, and GUI components.
+- `workflows/` coordinates those components into runnable applications.
+- `bc/` contains the production behavior-cloning pipeline.
+- `notebooks/` expands that pipeline step by step for teaching and verifies
+  compatibility with `bc/`.
 
-- `configs/` contains values that a user may change.
-- `core/` contains reusable components with one responsibility each.
-- `workflows/` connects those components into a runnable program.
-- `notebooks/` teaches training; it is not used to control the vehicle.
-- `experiments/` contains optional manual checks, not production code or automated tests.
+## Requirements and setup
 
-`ControllerState` contains a `DriveCommand` plus an optional action. The command is sent to the vehicle and saved with the camera frame. Actions such as “toggle recording” and “exit” control the application; they are not sent to the vehicle.
+- Python 3.12 or later
+- [uv](https://docs.astral.sh/uv/)
+- A compatible ESP32-S3 vehicle for recording and live driving
 
-## Setup
-
-Python 3.12 or later is required. Run commands from the repository root.
+Clone the project and install its environment:
 
 ```bash
 git clone https://github.com/ZFTTO/Banana_AutoPilot.git
@@ -86,35 +110,45 @@ cd Banana_AutoPilot
 uv sync
 ```
 
-In VS Code, select the Python interpreter inside `.venv`.
-
-Recording requires a compatible ESP32-S3 vehicle. The firmware is not included. By default, the project expects an MJPEG camera stream and a WebSocket vehicle-control endpoint.
+In VS Code, select the interpreter inside `.venv`.
 
 ## Configuration
 
-All settings are in `configs/settings.py`.
+All application settings live in `configs/settings.py`.
 
-Default connection settings:
+Default ESP32 endpoints:
 
 | Setting | Default |
 | --- | --- |
-| ESP32 host | `192.168.4.1` |
-| Camera stream | `http://192.168.4.1:81/stream` |
+| Host | `192.168.4.1` |
+| Camera | `http://192.168.4.1:81/stream` |
 | Vehicle control | `ws://192.168.4.1:80/ws` |
 
-Choose the controller with `ControllerConfig.mode`:
+The configuration is grouped by responsibility:
+
+| Configuration | Purpose |
+| --- | --- |
+| `Esp32Config` | Host, ports, and endpoint paths |
+| `ControllerConfig` | Keyboard or Switch selection |
+| `RuntimeConfig` | Shared camera, WebSocket, reconnect, and timeout values |
+| `RecordingConfig` | Dataset location and frame matching |
+| `InferenceConfig` | Model directory and PyTorch device |
+| `DisplayConfig` | Shared GUI dimensions |
+
+Choose the controller with:
 
 ```python
 mode: Literal["keyboard", "switch"] = "keyboard"
 ```
 
-The same file contains key names, controller axes, recording timing, reconnect timing, the dataset directory, and the shared GUI dimensions.
+Inference defaults to `device="auto"`, which selects CUDA, Apple MPS, or CPU
+according to availability.
 
-## Record a driving session
+## Collect data
 
 1. Connect the computer to a network that can reach the ESP32.
-2. Check `configs/settings.py`.
-3. Start the recorder:
+2. Confirm the endpoints and controller in `configs/settings.py`.
+3. Run:
 
    ```bash
    uv run python -m workflows.recording
@@ -126,49 +160,68 @@ Keep the Pygame window focused when using the keyboard.
 | --- | --- |
 | W / S | Positive / negative throttle |
 | A / D | Left / right steering |
-| R | Start or stop a recording session |
+| R | Start or stop recording |
 | Q | Exit |
 
-Driving commands are sent even when recording is off. Each press of R starts or stops a dataset session. During shutdown, the workflow tries to confirm that a zero-throttle, zero-steering command was written before closing the connection. The ESP32 firmware should also stop the vehicle when commands time out, because the computer cannot deliver a stop command after a network failure.
+Vehicle commands continue while recording is off. Recording only decides
+whether the current image and command are written to the dataset.
 
-The recorder consumes the newest queued frame. It only records a successfully decoded frame that arrived after the current command was sampled and is no older than `RecordingConfig.maximum_frame_age`. This reduces old-image/new-command label mismatches.
+The recorder uses the newest camera frame and only saves it when it arrived
+after the current command was sampled and is not older than
+`RecordingConfig.maximum_frame_age`. This reduces old-image/new-command label
+mismatches.
 
-The live display reports:
+During shutdown, the workflow attempts to confirm a zero-throttle,
+zero-steering command before closing the connection. The firmware should also
+implement its own command timeout because a disconnected computer cannot send a
+stop command.
+
+Camera status in the GUI:
 
 | Status | Meaning |
 | --- | --- |
-| `LIVE` | A recent camera frame is available |
-| `WAITING` | Connected, but no frame has arrived yet |
+| `LIVE` | A recent frame is available |
+| `WAITING` | Connected, but no frame has arrived |
 | `STALE` | The displayed frame is too old |
-| `OFFLINE` | The camera stream is disconnected and reconnecting |
-
-Collect and Replay use the same `814×622` Integrated HUD: a `720×540` interpolated 4:3 image, a `94px` right-hand Throttle rail, and a compact `82px` single-row footer. Steering appears as one translucent control at the bottom of the image. Display scaling does not change the JPEG files saved in the dataset.
+| `OFFLINE` | The camera is disconnected and reconnecting |
 
 ## Replay a session
 
-Replay is local and never sends a vehicle command.
+Replay is completely local and never sends a vehicle command.
 
 ```bash
 uv run python -m workflows.replay --session datasets/session_001
 ```
 
-Start at half speed:
+Optional playback speed:
 
 ```bash
-uv run python -m workflows.replay --session datasets/session_001 --speed 0.5
+uv run python -m workflows.replay \
+  --session datasets/session_001 \
+  --speed 0.5
 ```
 
 | Key | Action |
 | --- | --- |
-| Space | Play / pause; restart after the last frame |
-| Left / Right | Step backward / forward and pause |
+| Space | Play / pause; restart at the end |
+| Left / Right | Step backward / forward |
 | Up / Down | Change speed from 0.125× to 8× |
 | Home | Rewind |
 | Q / Esc | Exit |
 
-The replay command validates CSV columns, numbers, timestamp order, image paths, and missing images before playback.
+Replay validates the CSV columns, numeric values, timestamp order, image paths,
+and missing files before playback.
 
-Replay uses the same interpolated image size and command bars as Collect. Its lower information panel keeps the frame position, playback speed, and keyboard hints visible.
+## Shared GUI
+
+Collect, Replay, and Drive use the same `814×622` Integrated HUD:
+
+- `720×540` interpolated 4:3 camera image
+- `94px` throttle rail on the right
+- one translucent steering indicator at the bottom of the image
+- `82px` information footer
+
+Display interpolation does not change the JPEG images stored in the dataset.
 
 ## Dataset format
 
@@ -181,7 +234,7 @@ datasets/session_001/
 └── metadata.json
 ```
 
-`labels.csv` contains:
+Example `labels.csv`:
 
 ```csv
 frame,image,timestamp,throttle,steering
@@ -189,52 +242,148 @@ frame,image,timestamp,throttle,steering
 ```
 
 - `image` is relative to the session's `images/` directory.
-- `timestamp` is the computer's monotonic receive time, not a wall-clock date or camera capture timestamp.
-- `throttle` and `steering` are requested commands, not measured vehicle state.
+- `timestamp` is the computer's monotonic frame-receive time.
+- `throttle` and `steering` are requested commands, not measured telemetry.
 - `metadata.json` is written when recording stops.
-- A CSV row is added only after its image is written successfully. If the label write fails, the new image is removed to avoid an incomplete sample.
+- A CSV row is only added after its image is written successfully.
+- If writing the label fails, the corresponding image is removed.
 
-## Colab teaching workflow
+Newly recorded `session_*` directories are ignored by Git so personal driving
+data is not uploaded accidentally.
 
-`notebooks/behavior_cloning_tutorial.ipynb` is the teaching notebook. The intended flow is:
+## Behavior-cloning tutorial
 
-1. Upload one or more complete session directories.
-2. Inspect labels and example images.
-3. Explain preprocessing, model structure, loss, and optimization.
-4. Split data by session where possible so neighboring frames do not leak across train and validation sets.
-5. Train and evaluate the model.
-6. Export weights together with preprocessing and model settings.
+Open `notebooks/behavior_cloning_tutorial.ipynb` in VS Code/Jupyter or Google
+Colab. The same notebook detects its environment automatically.
 
-The current notebook is still a draft, and the reusable `bc/` model code has not been implemented. There is no working autonomous-driving command yet.
+It teaches the complete pipeline:
 
-## Tests and experiments
+1. Select the local or Colab environment.
+2. Load and validate recorded sessions.
+3. Inspect command distributions and sample images.
+4. Split complete sessions into training and validation sets when possible.
+5. Implement image preprocessing and a PyTorch Dataset.
+6. Verify preprocessing against `bc.data`.
+7. Build the CNN and verify its parameter shapes against `bc.model`.
+8. Train and restore the best validation checkpoint.
+9. Calculate MAE/RMSE and create plots.
+10. Export and reload a production-compatible artifact.
 
-Run the automated tests:
+In Colab, put the repository and `datasets.zip` inside:
+
+```text
+MyDrive/Banana_AutoPilot/
+```
+
+The notebook extracts the archive to Colab's local `/content` storage for
+faster image loading. On a local computer, it reads the repository's
+`datasets/` directory directly.
+
+## Train locally
+
+The command-line workflow uses the same data, preprocessing, model, and
+artifact format:
+
+```bash
+uv run python -m bc.training \
+  --dataset-directory datasets \
+  --output-directory models/banana_bc_v1 \
+  --epochs 30
+```
+
+Training checks command variation, uses a session-level validation split when
+possible, records MAE for throttle and steering, and restores the epoch with the
+lowest validation loss.
+
+## Model artifact
+
+Training creates one portable directory:
+
+```text
+models/banana_bc_v1/
+├── model.pt            # PyTorch state_dict
+├── metadata.json       # Architecture, preprocessing, outputs, training config
+├── metrics.json        # Loss, MAE, command statistics, and history
+└── plots/              # Added by independent evaluation
+```
+
+Keep these files together. Inference reads preprocessing and output order from
+`metadata.json`; it does not rely on hidden Notebook state.
+
+Generated weights and metrics are ignored by Git.
+
+## Evaluate on independent test sessions
+
+Final MAE/RMSE should be calculated on sessions that were not used for training
+or validation. Put those sessions in a separate directory, for example:
+
+```text
+datasets/test/
+└── session_101/
+```
+
+Then run:
+
+```bash
+uv run python -m bc.evaluation \
+  --model models/banana_bc_v1 \
+  --test-dataset datasets/test
+```
+
+This writes throttle/steering comparison plots and an error-distribution plot
+inside the artifact. Reusing training sessions here would produce overly
+optimistic metrics.
+
+## Manual / Auto driving
+
+After training, or after copying a Colab artifact into
+`models/banana_bc_v1/`, run:
+
+```bash
+uv run python -m workflows.autonomous_driving \
+  --model models/banana_bc_v1
+```
+
+The workflow starts in `MANUAL` mode.
+
+| Control | Action |
+| --- | --- |
+| M | Toggle Manual / Auto |
+| MANUAL / AUTO button | Toggle Manual / Auto |
+| Q | Exit |
+
+In Manual mode, the selected controller produces the `DriveCommand`. In Auto
+mode, `bc.predictor.Predictor` produces the same command type from the latest
+camera frame. The GUI shows the active mode, camera state, model name, device,
+and inference time.
+
+## Tests
 
 ```bash
 uv run python -m unittest discover -s tests -v
 ```
 
-Open the display without hardware:
-
-```bash
-uv run python -m experiments.display_demo
-```
-
-Automated checks belong in `tests/`. Temporary manual checks belong in `experiments/`; this prevents files named `test*.py` at the project root from looking like official tests.
+The tests cover dataset consistency, frame-command matching, camera
+reconnection, cleanup behavior, GUI dimensions, behavior-cloning artifacts,
+training, evaluation, prediction, and Manual/Auto mode switching.
 
 ## Connection troubleshooting
 
 | Message | Meaning and first checks |
 | --- | --- |
-| `Broken pipe` | The connection broke while writing. Check for an ESP32 restart, server disconnect, or network interruption. |
-| `No route to host` | The host is unreachable. Check Wi-Fi, the ESP32 address, and device power. |
-| Camera timeout | No stream data arrived before the timeout. Check the endpoint and ESP32 camera state. |
+| `Broken pipe` | The connection broke while writing. Check ESP32 power, restart, and server state. |
+| `No route to host` | The host is unreachable. Check Wi-Fi, ESP32 address, routing, and power. |
+| Camera timeout | Stream data did not arrive in time. Check the camera endpoint and ESP32 state. |
 
-Both the camera and vehicle clients reconnect after a connection failure. The last valid image remains visible with `STALE` or `OFFLINE` while the camera reconnects.
+Both live clients reconnect after connection failures. The display keeps the
+last valid image visible and marks it `STALE` or `OFFLINE` while reconnecting.
 
 ## License
 
 Copyright (c) 2026 ZFTTO.
 
-This project uses the custom **Banana AutoPilot Non-Commercial License 1.0**, not the MIT License. Non-commercial use, modification, and redistribution are allowed under the conditions in [LICENSE](LICENSE). Commercial use, including paid products, services, and training, requires prior written permission from the copyright holder.
+This project uses the custom **Banana AutoPilot Non-Commercial License 1.0**,
+not the MIT License. Non-commercial learning, teaching, experimentation,
+research, modification, and redistribution are allowed under the conditions in
+[LICENSE](LICENSE). Commercial use requires prior written permission from the
+copyright holder.

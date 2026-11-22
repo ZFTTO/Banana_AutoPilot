@@ -60,16 +60,17 @@ class RecordingWorkflow:
     def __init__(self, config: AppConfig | None = None) -> None:
         self.config = config or AppConfig()
         recording = self.config.recording
+        runtime = self.config.runtime
 
         self.controller: Controller = create_controller(self.config.controller)
         self.camera = CameraStream(
             stream_url=self.config.esp32.camera_url,
-            queue_maxsize=recording.camera_queue_size,
-            reconnect_interval=recording.camera_reconnect_interval,
+            queue_maxsize=runtime.camera_queue_size,
+            reconnect_interval=runtime.camera_reconnect_interval,
         )
         self.vehicle = VehicleClient(
             ws_url=self.config.esp32.websocket_url,
-            send_interval=recording.websocket_send_interval,
+            send_interval=runtime.websocket_send_interval,
         )
         self.dataset = DatasetWriter(recording.dataset_directory)
         self.display = Display(recording.window_name, self.config.display)
@@ -134,7 +135,7 @@ class RecordingWorkflow:
             camera_status=camera_status(
                 self.camera,
                 self.last_frame_received_at,
-                self.config.recording.camera_stale_after,
+                self.config.runtime.camera_stale_after,
             ),
             session=self.dataset.current_session_name,
             metrics=(f"{self.dataset.frame_count} frames",),
@@ -155,7 +156,7 @@ class RecordingWorkflow:
         """Stop the car first, then close every component independently."""
         try:
             sent = self.vehicle.send_stop_and_wait(
-                timeout=self.config.recording.stop_command_timeout
+                timeout=self.config.runtime.stop_command_timeout
             )
             if not sent:
                 logger.warning("Could not confirm that the stop command was sent")

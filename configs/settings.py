@@ -30,6 +30,7 @@ class KeyboardConfig:
     steer_left: str = "a"
     steer_right: str = "d"
     toggle_recording: str = "r"
+    toggle_drive_mode: str = "m"
     exit: str = "q"
 
 
@@ -39,6 +40,7 @@ class SwitchConfig:
     throttle_axis: int = 1
     steering_axis: int = 0
     toggle_recording_button: int = 1
+    toggle_drive_mode_button: int = 2
     exit_button: int = 0
 
 
@@ -50,14 +52,27 @@ class ControllerConfig:
 
 
 @dataclass
-class RecordingConfig:
-    dataset_directory: str = "datasets"
+class RuntimeConfig:
+    """Connection and camera timing shared by live workflows."""
+
     websocket_send_interval: float = 0.025
     stop_command_timeout: float = 1.0
     camera_queue_size: int = 8
     camera_reconnect_interval: float = 2.0
-    maximum_frame_age: float = 0.15
     camera_stale_after: float = 0.5
+
+
+@dataclass
+class RecordingConfig:
+    dataset_directory: str = "datasets"
+    maximum_frame_age: float = 0.15
+    window_name: str = "Banana AutoPilot"
+
+
+@dataclass
+class InferenceConfig:
+    model_directory: str = "models/banana_bc_v1"
+    device: Literal["auto", "cpu", "mps", "cuda"] = "auto"
     window_name: str = "Banana AutoPilot"
 
 
@@ -83,5 +98,7 @@ class DisplayConfig:
 class AppConfig:
     esp32: Esp32Config = field(default_factory=Esp32Config)
     controller: ControllerConfig = field(default_factory=ControllerConfig)
+    runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     recording: RecordingConfig = field(default_factory=RecordingConfig)
+    inference: InferenceConfig = field(default_factory=InferenceConfig)
     display: DisplayConfig = field(default_factory=DisplayConfig)

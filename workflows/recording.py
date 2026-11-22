@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import logging
 from time import monotonic
 from typing import Callable
@@ -176,7 +177,20 @@ class RecordingWorkflow:
 
 
 def main() -> None:
-    RecordingWorkflow().run()
+    config = AppConfig()
+    parser = argparse.ArgumentParser(
+        description="Drive manually and record camera samples."
+    )
+    parser.add_argument(
+        "--controller",
+        choices=("keyboard", "switch"),
+        default=config.controller.mode,
+        help="Input device for this run (default: %(default)s)",
+    )
+    args = parser.parse_args()
+
+    config.controller.mode = args.controller
+    RecordingWorkflow(config).run()
 
 
 if __name__ == "__main__":

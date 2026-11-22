@@ -38,7 +38,7 @@ class KeyboardConfig:
 class SwitchConfig:
     deadzone: float = 0.05
     throttle_axis: int = 1
-    steering_axis: int = 0
+    steering_axis: int = 2
     toggle_recording_button: int = 1
     toggle_drive_mode_button: int = 2
     exit_button: int = 0

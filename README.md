@@ -98,9 +98,13 @@ The responsibilities are intentionally narrow:
 
 ## Requirements and setup
 
-- Python 3.12 or later
+- Python 3.12.x
 - [uv](https://docs.astral.sh/uv/)
 - A compatible ESP32-S3 vehicle for recording and live driving
+
+The locked desktop environment supports macOS on Apple Silicon or Intel,
+Windows x64, and Linux on x64 or ARM64. Windows on ARM is not included because
+PyTorch does not publish a matching wheel for this dependency set.
 
 Clone the project and install its environment:
 
@@ -110,7 +114,16 @@ cd Banana_AutoPilot
 uv sync
 ```
 
-In VS Code, select the interpreter inside `.venv`.
+In VS Code, select the project interpreter:
+
+- macOS / Linux: `.venv/bin/python`
+- Windows: `.venv\Scripts\python.exe`
+
+Do not copy `.venv` between computers. Run `uv sync` on each macOS, Windows,
+or Linux computer so uv selects the correct platform wheels from the shared
+lock file. OpenCV is pinned to `4.11.0.86` because newer macOS wheels can load a
+second SDL2 beside Pygame. PyTorch and NumPy are also pinned to versions that
+publish compatible Python 3.12 wheels across the supported platforms.
 
 ## Configuration
 
@@ -153,6 +166,15 @@ according to availability.
    ```bash
    uv run python -m workflows.recording
    ```
+
+   The default controller comes from `ControllerConfig.mode`. Override it for
+   one run without editing `settings.py`:
+
+   ```bash
+   uv run python -m workflows.recording --controller switch
+   ```
+
+   Available values are `keyboard` and `switch`.
 
 Keep the Pygame window focused when using the keyboard.
 
@@ -211,6 +233,11 @@ uv run python -m workflows.replay \
 
 Replay validates the CSV columns, numeric values, timestamp order, image paths,
 and missing files before playback.
+
+Replay accepts only window-close and keyboard events. Joystick and Bluetooth
+controller events are blocked because Pygame 2.6.1 can fail while converting a
+registered controller event on some macOS and Windows systems. This filtering
+does not affect Switch polling in the recording workflow.
 
 ## Shared GUI
 

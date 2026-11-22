@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from configs import AppConfig
 from core.camera import CameraFrame
-from workflows.recording import RecordingWorkflow, frame_matches_command
+from workflows.recording import RecordingWorkflow, frame_matches_command, main
 
 
 class FrameMatchingTests(unittest.TestCase):
@@ -38,6 +38,19 @@ class WorkflowCleanupTests(unittest.TestCase):
         workflow.camera.stop.assert_called_once()
         workflow.vehicle.stop.assert_called_once()
         quit_pygame.assert_called_once()
+
+
+class RecordingCommandLineTests(unittest.TestCase):
+    def test_controller_argument_overrides_the_default(self):
+        with (
+            patch("sys.argv", ["recording", "--controller", "switch"]),
+            patch("workflows.recording.RecordingWorkflow") as workflow_class,
+        ):
+            main()
+
+        config = workflow_class.call_args.args[0]
+        self.assertEqual(config.controller.mode, "switch")
+        workflow_class.return_value.run.assert_called_once()
 
 
 if __name__ == "__main__":

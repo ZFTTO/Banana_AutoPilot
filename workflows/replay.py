@@ -15,6 +15,15 @@ from core.dataset import RecordedFrame, load_session
 from core.display import Display, DisplayState
 
 
+def _configure_replay_events() -> None:
+    """Keep controller events out of Replay's keyboard-only event queue."""
+    import pygame
+
+    pygame.event.set_blocked(None)
+    pygame.event.set_allowed((pygame.QUIT, pygame.KEYDOWN))
+    pygame.event.clear()
+
+
 def replay(session_path: Path, frames: list[RecordedFrame], speed: float) -> None:
     """Play a session; arrow keys step through frames while paused."""
     import pygame
@@ -26,6 +35,7 @@ def replay(session_path: Path, frames: list[RecordedFrame], speed: float) -> Non
     )
     try:
         display.start()
+        _configure_replay_events()
         clock = pygame.time.Clock()
         timestamps = [frame.timestamp - frames[0].timestamp for frame in frames]
         duration = timestamps[-1]
@@ -44,7 +54,7 @@ def replay(session_path: Path, frames: list[RecordedFrame], speed: float) -> Non
                 if playhead >= duration:
                     paused = True
 
-            for event in pygame.event.get():
+            for event in pygame.event.get((pygame.QUIT, pygame.KEYDOWN)):
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.KEYDOWN:

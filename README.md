@@ -311,9 +311,10 @@ MyDrive/
 ```
 
 The notebook automatically clones the current project from GitHub into
-`/content/Banana_AutoPilot`, installs it, and extracts the archive to Colab's
-local `/content` storage for faster image loading. The trained artifact and its
-ZIP are saved permanently under:
+`/content/Banana_AutoPilot`, adds its modules to the Python import path, and
+uses Colab's preinstalled scientific packages. It extracts the archive to
+Colab's local `/content` storage for faster image loading. The trained artifact
+and its ZIP are saved permanently under:
 
 ```text
 MyDrive/Banana_AutoPilot_Data/

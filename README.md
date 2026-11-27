@@ -1,5 +1,7 @@
 # 🍌 Banana AutoPilot
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ZFTTO/Banana_AutoPilot/blob/main/notebooks/behavior_cloning_tutorial.ipynb)
+
 Banana AutoPilot is an educational ESP32-S3 driving project. It provides one
 readable workflow for manual driving, dataset collection, replay, behavior
 cloning, model evaluation, and Manual/Auto driving.
@@ -10,6 +12,17 @@ local computer. The same notebook also supports Google Colab.
 
 > **Non-commercial use only.** Commercial use requires prior written
 > permission. See [LICENSE](LICENSE).
+
+## Start here
+
+| Goal | Starting point |
+| --- | --- |
+| Set up a local computer | Run `uv sync`, then select the project `.venv` in VS Code |
+| Collect driving data | `uv run python -m workflows.recording --controller keyboard` |
+| Replay a session | `uv run python -m workflows.replay --session datasets/session_001` |
+| Learn and train in Colab | Click the **Open in Colab** badge above |
+| Train from the command line | `uv run python -m bc.training --dataset-directory datasets --output-directory models/banana_bc_v1` |
+| Drive manually or automatically | `uv run python -m workflows.autonomous_driving --model models/banana_bc_v1` |
 
 ## End-to-end workflow
 
@@ -101,6 +114,10 @@ The responsibilities are intentionally narrow:
 - Python 3.12.x
 - [uv](https://docs.astral.sh/uv/)
 - A compatible ESP32-S3 vehicle for recording and live driving
+
+Python 3.12.x applies to the local command-line applications. The tutorial also
+supports the current Google Colab Python runtime by using Colab's preinstalled
+scientific packages and importing the cloned project directly.
 
 The locked desktop environment supports macOS on Apple Silicon or Intel,
 Windows x64, and Linux on x64 or ARM64. Windows on ARM is not included because
@@ -279,6 +296,8 @@ Newly recorded `session_*` directories are ignored by Git so personal driving
 data is not uploaded accidentally.
 
 ## Behavior-cloning tutorial
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ZFTTO/Banana_AutoPilot/blob/main/notebooks/behavior_cloning_tutorial.ipynb)
 
 Open `notebooks/behavior_cloning_tutorial.ipynb` in VS Code/Jupyter or Google
 Colab. The same notebook detects its environment automatically.

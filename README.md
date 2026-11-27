@@ -296,15 +296,39 @@ It teaches the complete pipeline:
 9. Calculate MAE/RMSE and create plots.
 10. Export and reload a production-compatible artifact.
 
-In Colab, put the repository and `datasets.zip` inside:
+For Colab, first create the dataset archive on the recording computer:
 
-```text
-MyDrive/Banana_AutoPilot/
+```bash
+uv run python -m zipfile -c datasets.zip datasets
 ```
 
-The notebook extracts the archive to Colab's local `/content` storage for
-faster image loading. On a local computer, it reads the repository's
-`datasets/` directory directly.
+Upload only that archive to Google Drive:
+
+```text
+MyDrive/
+└── Banana_AutoPilot_Data/
+    └── datasets.zip
+```
+
+The notebook automatically clones the current project from GitHub into
+`/content/Banana_AutoPilot`, installs it, and extracts the archive to Colab's
+local `/content` storage for faster image loading. The trained artifact and its
+ZIP are saved permanently under:
+
+```text
+MyDrive/Banana_AutoPilot_Data/
+├── banana_bc_v1.zip
+└── models/
+    └── banana_bc_v1/
+        ├── model.pt
+        ├── metadata.json
+        ├── metrics.json
+        └── plots/
+```
+
+On a local computer, the notebook uses the repository directly and reads its
+`datasets/` directory. Colab's `/content` directory is temporary; Drive stores
+the data and model that must survive after the runtime stops.
 
 ## Train locally
 

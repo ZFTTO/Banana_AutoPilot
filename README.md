@@ -189,8 +189,7 @@ come directly from the focused Pygame window.
 
 ## 5. Step 1: Drive, Collect & Replay Data
 
-The goal of Step 1 is to produce a clean dataset containing camera images and
-the human commands that belong to those images.
+Drive the RC car and record camera images with your steering and throttle commands to create a training dataset.
 
 ### 5.1 Connect the Car and Controller
 
@@ -346,7 +345,7 @@ Before training, confirm that:
 
 ## 6. Step 2: Train & Export the CNN
 
-Step 2 turns the recorded demonstrations into a portable model artifact:
+Train a CNN to learn your driving behavior and export the trained model for autonomous driving.
 
 ```text
 Recorded sessions
@@ -437,7 +436,7 @@ preprocessing that was used during training.
 
 ## 7. Step 3: Run AI Driving
 
-AI inference runs on your PC, not on the ESP32.
+Your PC uses the trained CNN to predict driving commands from live camera images and sends them to the ESP32 to control the car.
 
 models/banana_bc_v0 is the given example artifact.
 you can use the Colab-trained `banana_bc_v1` or any other model you trained yourself.

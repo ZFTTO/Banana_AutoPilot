@@ -1,4 +1,4 @@
-"""Drive manually or with a behavior-cloning model in one shared GUI."""
+"""Start or stop behavior-cloning control in the shared driving GUI."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from bc.predictor import Predictor, load_predictor
 from configs import AppConfig
 from core.camera import CameraStream, jpeg_to_cv_mat
 from core.command import DriveCommand
-from core.controller import Controller, create_controller
 from core.display import Display, DisplayState
 from core.vehicle import VehicleClient
 
@@ -24,11 +23,15 @@ logger = logging.getLogger(__name__)
 
 
 class DriveMode(Enum):
-    MANUAL = "MANUAL"
-    AUTO = "AUTO"
+    STOPPED = "STOPPED"
+    AUTODRIVE = "AUTODRIVE"
 
     def toggled(self) -> DriveMode:
-        return DriveMode.AUTO if self is DriveMode.MANUAL else DriveMode.MANUAL
+        return (
+            DriveMode.AUTODRIVE
+            if self is DriveMode.STOPPED
+            else DriveMode.STOPPED
+        )
 
 
 def _run_cleanup(name: str, action: Callable[[], object]) -> None:
@@ -39,7 +42,7 @@ def _run_cleanup(name: str, action: Callable[[], object]) -> None:
 
 
 class AutonomousDrivingWorkflow:
-    """Coordinate manual input, model inference, vehicle, and shared display."""
+    """Coordinate model inference, vehicle commands, and the shared display."""
 
     def __init__(
         self,
@@ -52,7 +55,6 @@ class AutonomousDrivingWorkflow:
         runtime = self.config.runtime
         inference = self.config.inference
 
-        self.controller: Controller = create_controller(self.config.controller)
         self.camera = CameraStream(
             stream_url=self.config.esp32.camera_url,
             queue_maxsize=runtime.camera_queue_size,
@@ -68,7 +70,7 @@ class AutonomousDrivingWorkflow:
             device or inference.device,
         )
 
-        self.mode = DriveMode.MANUAL
+        self.mode = DriveMode.STOPPED
         self.last_frame = np.zeros((240, 320, 3), dtype=np.uint8)
         self.last_frame_received_at: float | None = None
         self.auto_command = DriveCommand()
@@ -78,10 +80,9 @@ class AutonomousDrivingWorkflow:
         pygame.init()
         try:
             self.display.start()
-            self.controller.start()
             self.camera.start()
             self.vehicle.start()
-            logger.info("Autonomous driving workflow started in Manual mode")
+            logger.info("Autonomous driving workflow started in Stopped mode")
 
             while self.process_once():
                 pass
@@ -89,20 +90,12 @@ class AutonomousDrivingWorkflow:
             self.stop()
 
     def process_once(self) -> bool:
-        mode_button_clicked = self.display.drive_mode_toggle_clicked()
-        controller_state = self.controller.read()
-        if controller_state.action == "exit":
+        if not self._process_input():
             return False
-        if (
-            controller_state.action == "toggle_drive_mode"
-            or mode_button_clicked
-        ):
-            self.mode = self.mode.toggled()
-            self.auto_command = DriveCommand()
-            self.inference_milliseconds = None
-            logger.info("Drive mode changed to %s", self.mode.value)
 
-        camera_frame = self.camera.get_latest_frame(timeout=0.2)
+        camera_frame = self.camera.get_latest_frame(
+            timeout=0.2 if self.mode is DriveMode.AUTODRIVE else 0.05
+        )
         decoded_frame = (
             jpeg_to_cv_mat(camera_frame.jpeg_bytes)
             if camera_frame is not None
@@ -111,21 +104,29 @@ class AutonomousDrivingWorkflow:
         if decoded_frame is not None and camera_frame is not None:
             self.last_frame = decoded_frame
             self.last_frame_received_at = camera_frame.received_at
-            if self.mode is DriveMode.AUTO:
-                started_at = perf_counter()
-                self.auto_command = self.predictor.predict(decoded_frame)
-                self.inference_milliseconds = (
-                    perf_counter() - started_at
-                ) * 1000.0
+            if self.mode is DriveMode.AUTODRIVE:
+                try:
+                    started_at = perf_counter()
+                    self.auto_command = self.predictor.predict(decoded_frame)
+                    self.inference_milliseconds = (
+                        perf_counter() - started_at
+                    ) * 1000.0
+                except Exception:
+                    logger.exception("Autodrive inference failed; stopping vehicle")
+                    self._stop_autodrive()
+
+        camera_state = self._camera_status()
+        if self.mode is DriveMode.AUTODRIVE and camera_state != "LIVE":
+            logger.warning("Camera is %s; stopping autodrive", camera_state)
+            self._stop_autodrive()
 
         command = (
-            controller_state.command
-            if self.mode is DriveMode.MANUAL
-            else self.auto_command
+            self.auto_command
+            if self.mode is DriveMode.AUTODRIVE
+            else DriveCommand()
         )
         self.vehicle.send_command(command)
 
-        camera_state = self._camera_status()
         inference_text = (
             f"Inference {self.inference_milliseconds:.1f} ms"
             if self.inference_milliseconds is not None
@@ -141,11 +142,30 @@ class AutonomousDrivingWorkflow:
                 f"Device {self.predictor.device_name}",
                 inference_text,
             ),
-            hint="M manual/auto · Q quit",
-            show_drive_mode_toggle=True,
+            hint="SPACE autodrive/stop · Q quit",
         )
         self.display.show(self.last_frame, display_state)
         return True
+
+    def _process_input(self) -> bool:
+        for event in pygame.event.get((pygame.QUIT, pygame.KEYDOWN)):
+            if event.type == pygame.QUIT or (
+                event.type == pygame.KEYDOWN and event.key == pygame.K_q
+            ):
+                return False
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                self.mode = self.mode.toggled()
+                self.auto_command = DriveCommand()
+                self.inference_milliseconds = None
+                if self.mode is DriveMode.STOPPED:
+                    self.vehicle.send_command(DriveCommand())
+                logger.info("Drive mode changed to %s", self.mode.value)
+        return True
+
+    def _stop_autodrive(self) -> None:
+        self.mode = DriveMode.STOPPED
+        self.auto_command = DriveCommand()
+        self.inference_milliseconds = None
 
     def _camera_status(self) -> str:
         if not self.camera.is_connected:
@@ -168,7 +188,6 @@ class AutonomousDrivingWorkflow:
             logger.exception("Failed to send the stop command")
 
         for name, action in (
-            ("controller", self.controller.stop),
             ("camera", self.camera.stop),
             ("vehicle connection", self.vehicle.stop),
             ("pygame", pygame.quit),
@@ -179,7 +198,7 @@ class AutonomousDrivingWorkflow:
 def main() -> None:
     defaults = AppConfig().inference
     parser = argparse.ArgumentParser(
-        description="Switch between manual and behavior-cloning driving."
+        description="Start or stop behavior-cloning driving from the keyboard."
     )
     parser.add_argument(
         "--model",

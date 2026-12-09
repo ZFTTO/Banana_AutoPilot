@@ -21,7 +21,6 @@ class DisplayState:
     session: str = ""
     metrics: tuple[str, ...] = ()
     hint: str = ""
-    show_drive_mode_toggle: bool = False
 
 
 class Display:
@@ -53,12 +52,6 @@ class Display:
         self._small_font: pygame.font.Font | None = None
         self._cached_frame: np.ndarray | None = None
         self._cached_frame_surface: pygame.Surface | None = None
-        self._drive_mode_button = pygame.Rect(
-            self._config.image_width // 2 - 92,
-            12,
-            184,
-            30,
-        )
 
     def start(self) -> None:
         if not pygame.get_init():
@@ -81,19 +74,10 @@ class Display:
         self._screen.fill(self._BACKGROUND)
         self._screen.blit(self._frame_surface(frame), (0, 0))
         self._draw_image_badges(state)
-        if state.show_drive_mode_toggle:
-            self._draw_drive_mode_toggle(state.status)
         self._draw_throttle_bar(state.command.throttle)
         self._draw_steering_hud(state.command.steering)
         self._draw_information(state)
         pygame.display.flip()
-
-    def drive_mode_toggle_clicked(self) -> bool:
-        """Return whether the shared Manual/Auto control was clicked."""
-        for event in pygame.event.get(pygame.MOUSEBUTTONUP):
-            if event.button == 1 and self._drive_mode_button.collidepoint(event.pos):
-                return True
-        return False
 
     def resize_frame(self, frame: np.ndarray) -> np.ndarray:
         """Resize a BGR image to the configured 4:3 display area."""
@@ -173,28 +157,6 @@ class Display:
         )
         pygame.draw.rect(self._screen, color, badge, border_radius=5)
         self._screen.blit(text_surface, (badge.x + 10, badge.y + 5))
-
-    def _draw_drive_mode_toggle(self, active_mode: str) -> None:
-        """Draw the optional segmented Manual/Auto control."""
-        button = self._drive_mode_button
-        manual = pygame.Rect(button.x, button.y, button.width // 2, button.height)
-        auto = pygame.Rect(manual.right, button.y, button.width - manual.width, button.height)
-        is_auto = active_mode.upper() == "AUTO"
-
-        pygame.draw.rect(self._screen, self._DARK_BADGE, button, border_radius=7)
-        active = auto if is_auto else manual
-        active_color = self._POSITIVE if is_auto else self._COMMAND
-        pygame.draw.rect(self._screen, active_color, active, border_radius=7)
-
-        for label, segment in (("MANUAL", manual), ("AUTO", auto)):
-            text = self._small_font.render(label, True, self._HUD_TEXT)
-            self._screen.blit(
-                text,
-                (
-                    segment.centerx - text.get_width() // 2,
-                    segment.centery - text.get_height() // 2,
-                ),
-            )
 
     def _draw_throttle_bar(self, throttle: float) -> None:
         value = self._clamp(throttle)
@@ -365,6 +327,7 @@ class Display:
             "LIVE",
             "READY",
             "AUTO",
+            "AUTODRIVE",
         }:
             return cls._POSITIVE
         if normalized_status in {"FAULT", "OFFLINE", "STALE"}:

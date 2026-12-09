@@ -1,5 +1,27 @@
 # 🍌 Banana AutoPilot
 
+<p align="center">
+  <img
+    src="docs/assets/banana-autopilot-overview.png"
+    alt="LULULAB Banana Car and Banana AutoPilot"
+    width="560"
+  >
+</p>
+
+<p align="center">
+  <img
+    src="docs/assets/banana-car-overhead.jpg"
+    alt="Banana Car on the driving track"
+    height="210"
+  >
+  &nbsp;&nbsp;
+  <img
+    src="docs/assets/banana-car-track.jpg"
+    alt="Banana Car, controller, and computer"
+    height="210"
+  >
+</p>
+
 Banana AutoPilot is an educational, off-board autonomous-driving project for
 an ESP32-S3 RC car. The ESP32 handles the camera, motor, and steering servo;
 your PC handles data collection, CNN training, model inference,

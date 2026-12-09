@@ -358,9 +358,18 @@ MyDrive/
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ZFTTO/Banana_AutoPilot/blob/main/notebooks/behavior_cloning_tutorial.ipynb)
 
+> You can run this Notebook directly from GitHub.
+>
+> To keep your changes, notes, parameters, and cell outputs, select
+> **File → Save a copy in Drive** before starting.
+
 The Notebook automatically clones the project into temporary Colab storage,
 loads `datasets.zip` from Drive, teaches every training stage, and writes the
 trained artifact back to Drive.
+
+With the current CNN, training for 10 epochs takes approximately 15 minutes on
+a Google Colab T4 GPU. The actual time depends on the dataset size and the
+available Colab runtime.
 
 Colab output:
 

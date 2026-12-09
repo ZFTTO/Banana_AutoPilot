@@ -233,17 +233,15 @@ The default mapping in `SwitchConfig` is:
 | Right joystick, horizontal | Axis `2` | Steering left/right |
 | B button | Button `1` | Start or stop recording |
 | A button | Button `0` | Quit |
-| X button | Button `2` | Reserved |
 
 Pygame axis and button numbers may differ across controller models, operating
-systems, and Bluetooth drivers. If the sticks or A/B/X buttons do not match,
+systems, and Bluetooth drivers. If the sticks or A/B buttons do not match,
 change these values in `SwitchConfig`:
 
 ```python
 throttle_axis = 1
 steering_axis = 2
 toggle_recording_button = 1
-toggle_drive_mode_button = 2
 exit_button = 0
 ```
 
@@ -440,6 +438,9 @@ preprocessing that was used during training.
 ## 7. Step 3: Run AI Driving
 
 AI inference runs on your PC, not on the ESP32.
+
+models/banana_bc_v0 is the given example artifact.
+you can use the Colab-trained `banana_bc_v1` or any other model you trained yourself.
 
 ### 7.1 Install the artifact
 

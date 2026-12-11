@@ -174,19 +174,6 @@ Select the project interpreter in VS Code:
 Do not copy `.venv` between computers. Run `uv sync --locked` on each computer
 so uv installs the correct platform-specific packages.
 
-### Configuration
-
-User-editable settings live in `configs/settings.py`. Keyboard is the default
-controller:
-
-```python
-mode: Literal["keyboard", "switch"] = "keyboard"
-```
-
-The recording workflow can override this setting with `--controller`.
-Autodrive does not use this controller setting; its `Space` and `Q` controls
-come directly from the focused Pygame window.
-
 ## 5. Step 1: Drive, Collect & Replay Data
 
 Drive the RC car and record camera images with your steering and throttle commands to create a training dataset.

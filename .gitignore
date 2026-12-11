@@ -19,5 +19,5 @@ models/banana_bc_plots/
 models/*.zip
 
 # Personal driving data generated after cloning
-datasets/session_*/
+# datasets/session_*/
 datasets.zip

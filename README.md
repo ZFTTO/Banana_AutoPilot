@@ -302,16 +302,13 @@ one; the session number increases automatically.
 Replay is completely local and never sends a command to the car:
 
 ```bash
-uv run python -m workflows.replay \
-  --session datasets/session_001
+uv run python -m workflows.replay --session datasets/session_001
 ```
 
 Optional playback speed:
 
 ```bash
-uv run python -m workflows.replay \
-  --session datasets/session_001 \
-  --speed 0.5
+uv run python -m workflows.replay --session datasets/session_001 --speed 0.5
 ```
 
 | Key | Action |
@@ -397,10 +394,7 @@ The local trainer uses the same preprocessing, model architecture, and artifact
 format:
 
 ```bash
-uv run python -m bc.training \
-  --dataset-directory datasets \
-  --output-directory models/banana_bc_v1 \
-  --epochs 30
+uv run python -m bc.training --dataset-directory datasets --output-directory models/banana_bc_v1 --epochs 30
 ```
 
 Training restores the checkpoint with the lowest validation loss and records
@@ -441,8 +435,7 @@ The directory must contain at least `model.pt` and `metadata.json`.
 ### 7.2 Start driving
 
 ```bash
-uv run python -m workflows.autonomous_driving \
-  --model models/banana_bc_v1
+uv run python -m workflows.autonomous_driving --model models/banana_bc_v1
 ```
 
 The workflow always starts in `STOPPED` mode.
@@ -585,9 +578,7 @@ datasets/test/
 ```
 
 ```bash
-uv run python -m bc.evaluation \
-  --model models/banana_bc_v1 \
-  --test-dataset datasets/test
+uv run python -m bc.evaluation --model models/banana_bc_v1 --test-dataset datasets/test
 ```
 
 Reusing training sessions here would produce overly optimistic metrics.

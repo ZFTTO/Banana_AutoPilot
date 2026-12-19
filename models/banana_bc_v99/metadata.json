@@ -1,6 +1,6 @@
 {
   "name": "banana_bc_v99",
-  "architecture": "banana_cnn_v1",
+  "architecture": "banana_cnn",
   "preprocessing": {
     "width": 320,
     "height": 240,

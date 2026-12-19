@@ -6,7 +6,7 @@ import torch
 from torch import nn
 
 
-DEFAULT_ARCHITECTURE = "banana_cnn_v1"
+DEFAULT_ARCHITECTURE = "banana_cnn"
 
 
 class BananaCnn(nn.Module):
@@ -41,9 +41,33 @@ class BananaCnn(nn.Module):
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         return self.regressor(self.features(images))
 
+class MyModel(nn.Module):
+    """Small example CNN that predicts throttle and steering."""
+    """You can replace this with your own architecture for experimentation."""
+    """the model needs to match the training model architecture in colab."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=5, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(16, 32, kernel_size=3, stride=2),
+            nn.ReLU(),
+            nn.AdaptiveAvgPool2d((1, 1)),
+        )
+        self.regressor = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(32, 2),
+            nn.Tanh(),
+        )
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        features = self.features(images)
+        return self.regressor(features)
 
 def create_model(architecture: str = DEFAULT_ARCHITECTURE) -> nn.Module:
-    """Create a model from the stable architecture name in metadata."""
-    if architecture == DEFAULT_ARCHITECTURE:
+    if architecture == "banana_cnn":
         return BananaCnn()
+    if architecture == "my_model":
+        return MyModel()
     raise ValueError(f"Unknown model architecture: {architecture}")

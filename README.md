@@ -415,6 +415,165 @@ models/banana_bc_v1/
 The `metadata.json` file allows your PC to reproduce the same
 preprocessing that was used during training.
 
+### 6.4 Add a custom model
+
+Add new architectures without removing `banana_cnn_v1`, because existing
+artifacts may still depend on it.
+
+#### Define `MyModel`
+
+Add the model to `bc/model.py`:
+
+```python
+class MyModel(nn.Module):
+    """Small example CNN that predicts throttle and steering."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=5, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(16, 32, kernel_size=3, stride=2),
+            nn.ReLU(),
+            nn.AdaptiveAvgPool2d((1, 1)),
+        )
+        self.regressor = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(32, 2),
+            nn.Tanh(),
+        )
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        features = self.features(images)
+        return self.regressor(features)
+```
+
+The inference workflow expects this contract:
+
+```text
+Input:        [batch, 3, 240, 320]
+Output:       [batch, 2]
+Output order: [throttle, steering]
+Output range: [-1, 1]
+```
+
+#### Register the architecture
+
+Update `create_model()` in `bc/model.py`:
+
+```python
+def create_model(architecture: str = DEFAULT_ARCHITECTURE) -> nn.Module:
+    if architecture == DEFAULT_ARCHITECTURE:
+        return BananaCnn()
+    if architecture == "my_model_v1":
+        return MyModel()
+    raise ValueError(f"Unknown model architecture: {architecture}")
+```
+
+Check the input and output shapes before training:
+
+```python
+model = create_model("my_model_v1")
+dummy_images = torch.zeros(4, 3, 240, 320)
+predictions = model(dummy_images)
+assert predictions.shape == (4, 2)
+```
+
+If `bc/model.py` was already imported in Colab, restart the runtime after
+editing it so Python loads the new class and factory mapping.
+
+#### Train the custom architecture
+
+In the Colab Notebook, create the model with the registered architecture:
+
+```python
+from bc.model import create_model
+
+model = create_model("my_model_v1").to(DEVICE)
+```
+
+When exporting from the Notebook, use a new artifact name and record the
+matching architecture:
+
+```python
+metadata = ModelMetadata(
+    name="my_model_artifact_v1",
+    architecture="my_model_v1",
+    preprocessing=preprocessing,
+    training={
+        "epochs": EPOCHS,
+        "batch_size": BATCH_SIZE,
+        "learning_rate": LEARNING_RATE,
+    },
+)
+```
+
+For local training, the current command-line interface does not expose an
+`--architecture` option. Start training through `TrainingConfig` instead:
+
+```python
+from bc.training import TrainingConfig, train_model
+
+train_model(
+    TrainingConfig(
+        dataset_directory="datasets",
+        output_directory="models/my_model_artifact_v1",
+        model_name="my_model_artifact_v1",
+        architecture="my_model_v1",
+        epochs=30,
+    )
+)
+```
+
+Changing the architecture normally changes parameter shapes, so train a new
+model instead of reusing `banana_cnn_v1` weights.
+
+#### Verify and run the artifact
+
+The exported directory should contain:
+
+```text
+models/my_model_artifact_v1/
+├── model.pt
+├── metadata.json
+├── metrics.json
+└── plots/
+```
+
+Verify that production code can reconstruct the model and load its weights:
+
+```python
+from bc.predictor import load_predictor
+
+predictor = load_predictor(
+    "models/my_model_artifact_v1",
+    device="cpu",
+)
+print("Loaded model:", predictor.model_name)
+```
+
+The loading flow is:
+
+```text
+metadata.json: architecture = my_model_v1
+                    ↓
+bc/model.py: create MyModel
+                    ↓
+model.pt: load trained weights
+                    ↓
+ready-to-use predictor
+```
+
+Run the custom artifact with:
+
+```bash
+uv run python -m workflows.autonomous_driving \
+  --model models/my_model_artifact_v1
+```
+
+Test a new architecture at low speed in a controlled environment before
+normal operation.
+
 ## 7. Step 3: Run AI Driving
 
 Your PC uses the trained CNN to predict driving commands from live camera images and sends them to the ESP32 to control the car.

@@ -628,7 +628,7 @@ normal operation.
 
 Your PC uses the trained CNN to predict driving commands from live camera images and sends them to the ESP32 to control the car.
 
-models/banana_bc_v0 is the given example artifact.
+models/banana_bc_v0, models/banana_bc_v0.5, models/banana_bc_v99 are the given example artifact.
 you can use the Colab-trained `banana_bc_v1` or any other model you trained yourself.
 
 ### 7.1 Install the artifact
@@ -640,6 +640,16 @@ models/banana_bc_v1/
 ```
 
 The directory must contain at least `model.pt` and `metadata.json`.
+
+Your folder should look like this:
+
+```text
+models/banana_bc_v1/
+├── model.pt
+├── metadata.json
+├── metrics.json
+└── plots/
+```
 
 ### 7.2 Start driving
 

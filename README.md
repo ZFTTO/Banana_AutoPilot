@@ -370,9 +370,8 @@ The Notebook automatically clones the project into temporary Colab storage,
 loads `datasets.zip` from Drive, teaches every training stage, and writes the
 trained artifact back to Drive.
 
-With the current CNN, training for 10 epochs takes approximately 15 minutes on
-a Google Colab T4 GPU. The actual time depends on the dataset size and the
-available Colab runtime.
+With the current CNN, training for 10 epochs takes approximately 15 minutes on a Google Colab T4 GPU using a dataset of around 10 sessions. 
+The actual time depends on the dataset size and the available Colab runtime.
 
 Colab output:
 
@@ -585,7 +584,7 @@ model instead of reusing `banana_cnn_v1` weights.
 The exported directory should contain:
 
 ```text
-models/my_model_artifact_v1/
+models/my_model_v1/
 ├── model.pt
 ├── metadata.json
 ├── metrics.json
@@ -598,7 +597,7 @@ Verify that production code can reconstruct the model and load its weights:
 from bc.predictor import load_predictor
 
 predictor = load_predictor(
-    "models/my_model_artifact_v1",
+    "models/my_model_v1",
     device="cpu",
 )
 print("Loaded model:", predictor.model_name)

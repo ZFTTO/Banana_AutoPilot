@@ -1,0 +1,207 @@
+{
+  "best_epoch": 1,
+  "best_validation_loss": 0.09011396023800548,
+  "training_frames": 22446,
+  "validation_frames": 4731,
+  "command_statistics": {
+    "frames": 27177,
+    "unique_commands": 18512,
+    "throttle_min": -0.999969482421875,
+    "throttle_max": 1.0,
+    "throttle_std": 0.23858124017715454,
+    "steering_min": -1.0,
+    "steering_max": 0.999969482421875,
+    "steering_std": 0.5702335834503174
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.07916763626921308,
+      "train_throttle_mae": 0.13585655644415195,
+      "train_steering_mae": 0.2385309488391171,
+      "validation_loss": 0.09011396023800548,
+      "validation_throttle_mae": 0.15390699185923928,
+      "validation_steering_mae": 0.23860960524774108
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.055591658412332066,
+      "train_throttle_mae": 0.11675957202444015,
+      "train_steering_mae": 0.1971919376625157,
+      "validation_loss": 0.1047100838855668,
+      "validation_throttle_mae": 0.15605750264841264,
+      "validation_steering_mae": 0.2530194659284496
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.04447165621170904,
+      "train_throttle_mae": 0.10387281042512148,
+      "train_steering_mae": 0.1761911849462337,
+      "validation_loss": 0.1021315736278397,
+      "validation_throttle_mae": 0.15224234822486324,
+      "validation_steering_mae": 0.24608809639046395
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.03611621292906947,
+      "train_throttle_mae": 0.09496341337550508,
+      "train_steering_mae": 0.1574780060668622,
+      "validation_loss": 0.10705213060536009,
+      "validation_throttle_mae": 0.14797429170650853,
+      "validation_steering_mae": 0.25494206901635763
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.029925261269735375,
+      "train_throttle_mae": 0.08958665876159967,
+      "train_steering_mae": 0.14222027553781663,
+      "validation_loss": 0.10879825449939813,
+      "validation_throttle_mae": 0.14760547761709486,
+      "validation_steering_mae": 0.26085775978493153
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.025182669365581563,
+      "train_throttle_mae": 0.08319698845459626,
+      "train_steering_mae": 0.13034007745365678,
+      "validation_loss": 0.10865890215023252,
+      "validation_throttle_mae": 0.1515896975225587,
+      "validation_steering_mae": 0.2530026274588163
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.021039318344284855,
+      "train_throttle_mae": 0.07814258930252525,
+      "train_steering_mae": 0.11735185490862886,
+      "validation_loss": 0.11322508208710355,
+      "validation_throttle_mae": 0.15156111873952463,
+      "validation_steering_mae": 0.2616920740300519
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.017865651792341335,
+      "train_throttle_mae": 0.07416494947634182,
+      "train_steering_mae": 0.10847905701221995,
+      "validation_loss": 0.10892274360013195,
+      "validation_throttle_mae": 0.14835005337177534,
+      "validation_steering_mae": 0.2542323452855386
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.015493477776428866,
+      "train_throttle_mae": 0.07073287006623921,
+      "train_steering_mae": 0.10040472918288397,
+      "validation_loss": 0.10966892790539878,
+      "validation_throttle_mae": 0.14620200477979875,
+      "validation_steering_mae": 0.25928819408832005
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.014238781453883102,
+      "train_throttle_mae": 0.06848778521155309,
+      "train_steering_mae": 0.094796790271947,
+      "validation_loss": 0.11207190788439782,
+      "validation_throttle_mae": 0.14790022068309924,
+      "validation_steering_mae": 0.26118685724971613
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.013279862685213192,
+      "train_throttle_mae": 0.0669155218252192,
+      "train_steering_mae": 0.09250985918586335,
+      "validation_loss": 0.1092722748499344,
+      "validation_throttle_mae": 0.14878396387207057,
+      "validation_steering_mae": 0.2601902106427612
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.012044172611455675,
+      "train_throttle_mae": 0.06437758970077924,
+      "train_steering_mae": 0.08715615656608929,
+      "validation_loss": 0.11271772065454445,
+      "validation_throttle_mae": 0.1478617067847033,
+      "validation_steering_mae": 0.263484761317319
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.011016116907983915,
+      "train_throttle_mae": 0.06223419442763571,
+      "train_steering_mae": 0.08229394419184982,
+      "validation_loss": 0.1081870807713924,
+      "validation_throttle_mae": 0.14437753104478201,
+      "validation_steering_mae": 0.26016442938502055
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.009951295743216002,
+      "train_throttle_mae": 0.05994310232871337,
+      "train_steering_mae": 0.0777980096516715,
+      "validation_loss": 0.11352334722885998,
+      "validation_throttle_mae": 0.15002309409238096,
+      "validation_steering_mae": 0.2595941762897989
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.010571205511288874,
+      "train_throttle_mae": 0.06087468752384738,
+      "train_steering_mae": 0.08091317784135103,
+      "validation_loss": 0.10900531766833424,
+      "validation_throttle_mae": 0.14443744803755007,
+      "validation_steering_mae": 0.2627502747606057
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.009314391091512421,
+      "train_throttle_mae": 0.05767521818489524,
+      "train_steering_mae": 0.07602921267685103,
+      "validation_loss": 0.11174509592576351,
+      "validation_throttle_mae": 0.1487976245108076,
+      "validation_steering_mae": 0.2616984550405118
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.009481074241269887,
+      "train_throttle_mae": 0.05877871602802877,
+      "train_steering_mae": 0.0754486134395788,
+      "validation_loss": 0.10738019211817382,
+      "validation_throttle_mae": 0.14116173283390102,
+      "validation_steering_mae": 0.2591276670757093
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.00970295132163145,
+      "train_throttle_mae": 0.05910553024444607,
+      "train_steering_mae": 0.07659018495381754,
+      "validation_loss": 0.11205690401196605,
+      "validation_throttle_mae": 0.14764777776479873,
+      "validation_steering_mae": 0.26296631167590606
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.007764662872622498,
+      "train_throttle_mae": 0.05410591293908712,
+      "train_steering_mae": 0.06876488647751552,
+      "validation_loss": 0.1129787153716169,
+      "validation_throttle_mae": 0.1476621341816191,
+      "validation_steering_mae": 0.26663007607194944
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.0078452706297475,
+      "train_throttle_mae": 0.05379790746941558,
+      "train_steering_mae": 0.06752931055172469,
+      "validation_loss": 0.11132535104380176,
+      "validation_throttle_mae": 0.1424759462100964,
+      "validation_steering_mae": 0.2646739314056506
+    }
+  ],
+  "evaluation": {
+    "evaluation_frames": 4731,
+    "throttle_mae": 0.15390680730342865,
+    "steering_mae": 0.23860932886600494,
+    "throttle_rmse": 0.26700854301452637,
+    "steering_rmse": 0.33005207777023315,
+    "baseline_throttle_mae": 0.14657585322856903,
+    "baseline_steering_mae": 0.49257659912109375
+  }
+}

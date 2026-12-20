@@ -420,13 +420,32 @@ preprocessing that was used during training.
 Add new architectures without removing `banana_cnn_v1`, because existing
 artifacts may still depend on it.
 
+> **Important — keep the model identical everywhere:** Colab training/ local
+> training, and local inference must use the same model class and the same
+> registered architecture name from `bc/model.py`. The `architecture` value in
+> `metadata.json` must also match the name accepted by `create_model()` exactly.
+> A model may have the same layers but still fail to load if one environment
+> calls it `banana_cnn_v1` and another calls it `banana_cnn`. Before training in
+> Colab, make sure Colab and the local repository use the same Git commit. After
+> updating `bc/model.py` in Colab, restart the runtime so that Python does not
+> keep using a cached older version.
+
+In other words, use one architecture name consistently through the complete
+workflow:
+
+```text
+Colab/local training -> metadata.json -> local create_model() -> local inference
+         "my_model"          "my_model"        "my_model"
+```
+
 #### Define `MyModel`
 
-Add the model to `bc/model.py`:
+Add the model to `bc/model.py` on your pc:
 
 ```python
 class MyModel(nn.Module):
     """Small example CNN that predicts throttle and steering."""
+    """You can replace this with your own architecture for experimentation."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -459,13 +478,13 @@ Output range: [-1, 1]
 
 #### Register the architecture
 
-Update `create_model()` in `bc/model.py`:
+Update `create_model()` in `bc/model.py` on your pc:
 
 ```python
 def create_model(architecture: str = DEFAULT_ARCHITECTURE) -> nn.Module:
     if architecture == DEFAULT_ARCHITECTURE:
         return BananaCnn()
-    if architecture == "my_model_v1":
+    if architecture == "my_model":
         return MyModel()
     raise ValueError(f"Unknown model architecture: {architecture}")
 ```
@@ -473,7 +492,7 @@ def create_model(architecture: str = DEFAULT_ARCHITECTURE) -> nn.Module:
 Check the input and output shapes before training:
 
 ```python
-model = create_model("my_model_v1")
+model = create_model("my_model")
 dummy_images = torch.zeros(4, 3, 240, 320)
 predictions = model(dummy_images)
 assert predictions.shape == (4, 2)
@@ -484,12 +503,45 @@ editing it so Python loads the new class and factory mapping.
 
 #### Train the custom architecture
 
-In the Colab Notebook, create the model with the registered architecture:
+1.For Colab Notebook, create the model with the registered architecture:
 
 ```python
-from bc.model import create_model
+class MyModel(nn.Module):
+    """Small example CNN that predicts throttle and steering."""
+    """You can replace this with your own architecture for experimentation."""
 
-model = create_model("my_model_v1").to(DEVICE)
+    def __init__(self) -> None:
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=5, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(16, 32, kernel_size=3, stride=2),
+            nn.ReLU(),
+            nn.AdaptiveAvgPool2d((1, 1)),
+        )
+        self.regressor = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(32, 2),
+            nn.Tanh(),
+        )
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        features = self.features(images)
+        return self.regressor(features)
+
+mymodel = MyModel()
+print(mymodel)
+```
+
+train your own model  
+```python
+model = MyModel().to(DEVICE) # use model = MyModel().to(DEVICE) if you want to experiment with a different architecture BananaCnn().to(DEVICE)
+loss_function = nn.MSELoss()
+optimizer = torch.optim.Adam(
+    model.parameters(),
+    lr=LEARNING_RATE,
+)
+
 ```
 
 When exporting from the Notebook, use a new artifact name and record the
@@ -497,8 +549,8 @@ matching architecture:
 
 ```python
 metadata = ModelMetadata(
-    name="my_model_artifact_v1",
-    architecture="my_model_v1",
+    name="my_model_v1",      # Experiment name, free to change
+    architecture="my_model", # MUST MATCH the registered name in create_model()
     preprocessing=preprocessing,
     training={
         "epochs": EPOCHS,
@@ -508,7 +560,7 @@ metadata = ModelMetadata(
 )
 ```
 
-For local training, the current command-line interface does not expose an
+2.For local training, the current command-line interface does not expose an
 `--architecture` option. Start training through `TrainingConfig` instead:
 
 ```python
@@ -517,9 +569,9 @@ from bc.training import TrainingConfig, train_model
 train_model(
     TrainingConfig(
         dataset_directory="datasets",
-        output_directory="models/my_model_artifact_v1",
-        model_name="my_model_artifact_v1",
-        architecture="my_model_v1",
+        output_directory="models/my_model_v1",
+        model_name="my_model_v1",
+        architecture="my_model",
         epochs=30,
     )
 )
@@ -567,8 +619,7 @@ ready-to-use predictor
 Run the custom artifact with:
 
 ```bash
-uv run python -m workflows.autonomous_driving \
-  --model models/my_model_artifact_v1
+uv run python -m workflows.autonomous_driving --model models/my_model_v1
 ```
 
 Test a new architecture at low speed in a controlled environment before

@@ -110,6 +110,12 @@ the throttle and steering commands.
 
 ## 3. Before You Start
 
+### Datasets
+Public demonstration datasets for training Behavior‑Cloning models are available at:
+[Banana_AutoPilot_Datasets](https://github.com/ZFTTO/Banana_AutoPilot_Datasets)
+
+Download these dataset sessions and place them into your local dataset folder before starting training.
+
 ### Hardware
 
 - An ESP32-S3 RC car with a camera, motor, and steering servo
